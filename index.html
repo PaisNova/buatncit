@@ -189,6 +189,9 @@ body.ui-hidden .brand { opacity: 0; transform: translateX(-10px); pointer-events
 }
 .msgcard.in { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); filter: none; pointer-events: auto; transition-delay: 0s; }
 body.ui-hidden .msgcard.in { opacity: 0; transform: translate(-50%, 30px) scale(.96); pointer-events: none; }
+.msgopen.glass { position: fixed; z-index: 20; left: 50%; bottom: calc(var(--safe-b) + 14px); transform: translateX(-50%); width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(255,46,147,.25); font-size: 1.5rem; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
+.msgopen.in { opacity: 1; visibility: visible; }
+body.ui-hidden .msgopen { opacity: 0; pointer-events: none; }
 .msg-head { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; font-size: .72rem; letter-spacing: .22em; text-transform: uppercase; color: var(--pink-soft); font-weight: 600; }
 .msg-head b { color: #fff; font-weight: 700; }
 .msg-text {
@@ -350,6 +353,8 @@ body.ui-hidden .msgcard.in { opacity: 0; transform: translate(-50%, 30px) scale(
   <div class="hint">atau sentuh planet di atas</div>
 </section>
 
+<button class="msgopen glass" id="btnMsg" aria-label="Buka pesan lagi">💌</button>
+
 <!-- ============ Kartu pesan (satu ucapan satu kartu) ============ -->
 <section class="msgcard glass" id="msgCard" aria-live="polite">
   <div class="msg-head"><span>Pesan buat nciiitt</span><span><b id="msgIdx">1</b> / <span id="msgTotal">1</span></span></div>
@@ -391,6 +396,18 @@ const CONFIG = {
     'kamu tau gaa, sejak kamu datang ke hidup akuu, aku jatuh cinta setiap hari, dan rasa itu semakin lama semakin guedeee',
     'sama aku terus yaaaaww',
     'lopyuuuu',
+  ],
+
+  // Teks yang MENGELILINGI galaksi (beda dari isi kartu pesan di atas).
+  // 1 baris = 1 cincin, maksimal 12. Ganti sesukamu.
+  teksCincin: [
+    'Galaxy of Love',
+    'kenciiit',
+    'kamu ituu bintang yg paling teraang',
+    'kamu ituu semestakuu',
+    'selalu bahagia yaaa',
+    'aku sayang kamuu',
+    'forever us',
   ],
 
   // Foto yang bertebaran di galaksi. Boleh banyak.
@@ -892,6 +909,7 @@ async function main() {
   /* cincin teks: satu ucapan = satu cincin */
   const msgs = (CONFIG.pesan && CONFIG.pesan.length ? CONFIG.pesan : ['I love you']).slice(0, 12);
   const rings = [];
+  const ringTexts = (CONFIG.teksCincin && CONFIG.teksCincin.length ? CONFIG.teksCincin : msgs).slice(0, 12);
   function ringCanvas(text, fontPx) {
     const font = `800 ${fontPx}px Outfit, system-ui, -apple-system, "Segoe UI", sans-serif`;
     const m = document.createElement('canvas').getContext('2d'); m.font = font;
@@ -913,8 +931,8 @@ async function main() {
   }
   {
     const maxTex = Math.min(renderer.capabilities.maxTextureSize, 4096);
-    const n = msgs.length;
-    msgs.forEach((text, i) => {
+    const n = ringTexts.length;
+    ringTexts.forEach((text, i) => {
       const R = 14.5 + i * 4.1, circ = TAU * R;
       let fontPx = Q.font, t = ringCanvas(text, fontPx);
       if (t.W > maxTex) { fontPx = Math.floor(fontPx * maxTex / t.W * .97); t = ringCanvas(text, fontPx); }
@@ -992,13 +1010,22 @@ async function main() {
     rings.forEach((r, k) => { r.target = k === cur ? 1 : 0; });
     msgBar.style.animation = 'none'; void msgBar.offsetWidth;
     msgBar.style.animation = `fillbar ${MSG_MS}ms linear forwards`;
-    clearTimeout(msgTimer); msgTimer = setTimeout(() => showMsg(cur + 1), MSG_MS);
+    clearTimeout(msgTimer); msgTimer = setTimeout(() => (cur === msgs.length - 1 ? closeMsg() : showMsg(cur + 1)), MSG_MS);
   }
+  const btnMsg = $('#btnMsg');
+  function closeMsg() {
+    clearTimeout(msgTimer);
+    msgCard.classList.remove('in');
+    btnMsg.classList.add('in');
+    rings.forEach(r => { r.target = 0; });
+  }
+  btnMsg.addEventListener('click', () => { btnMsg.classList.remove('in'); msgCard.classList.add('in'); showMsg(0); });
   $('#btnPrev').addEventListener('click', () => showMsg(cur - 1));
-  $('#btnNext').addEventListener('click', () => showMsg(cur + 1));
+  $('#btnNext').addEventListener('click', () => (cur === msgs.length - 1 ? closeMsg() : showMsg(cur + 1)));
   addEventListener('keydown', e => {
     if (!started) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (guideOpen) closeGuide(); else begin(); } return; }
-    if (e.key === 'ArrowRight') showMsg(cur + 1);
+    if (!msgCard.classList.contains('in')) return;
+    if (e.key === 'ArrowRight') $('#btnNext').click();
     if (e.key === 'ArrowLeft') showMsg(cur - 1);
   });
 
